@@ -1,7 +1,8 @@
-"""Read-only query helpers for the Spendly profile page.
+"""Query helpers for the Spendly expense tracker.
 
-All functions use raw sqlite3 through ``database.db.get_db()``, parameterised
-SQL only, and close their connection before returning.
+The read helpers use raw sqlite3 through ``database.db.get_db()``, parameterised
+SQL only, and close their connection before returning. ``insert_expense`` is
+the single write helper and follows the same rules.
 """
 
 from datetime import datetime
@@ -164,3 +165,18 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
         }
         for category in CATEGORIES
     ]
+
+
+def insert_expense(user_id, amount, category, date, description):
+    """Insert a new expense for a user and return its row id."""
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "INSERT INTO expenses (user_id, amount, category, date, description) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (user_id, amount, category, date, description),
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
+        conn.close()

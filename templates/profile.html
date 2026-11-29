@@ -85,8 +85,11 @@
 
             <section class="profile-section profile-ledger" aria-labelledby="profile-ledger-title">
                 <div class="profile-section-head">
-                    <h2 class="profile-section-title" id="profile-ledger-title">Recent transactions</h2>
-                    <p class="profile-section-note">Latest entries.</p>
+                    <div>
+                        <h2 class="profile-section-title" id="profile-ledger-title">Recent transactions</h2>
+                        <p class="profile-section-note">Latest entries.</p>
+                    </div>
+                    <a class="profile-add-link" href="{{ url_for('add_expense') }}">Add Expense</a>
                 </div>
                 <div class="profile-table-wrap">
                     <table class="profile-table">

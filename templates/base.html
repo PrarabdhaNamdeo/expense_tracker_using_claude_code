@@ -22,6 +22,7 @@
                 {% if nav_user %}
                 <a href="{{ url_for('profile') }}" class="{% if request.endpoint == 'profile' %}active{% endif %}">Profile</a>
                 <a href="{{ url_for('analytics') }}" class="{% if request.endpoint == 'analytics' %}active{% endif %}">Analytics</a>
+                <a href="{{ url_for('add_expense') }}" class="{% if request.endpoint == 'add_expense' %}active{% endif %}">Add Expense</a>
                 <span class="nav-user">{{ nav_user }}</span>
                 <a href="{{ url_for('logout') }}" class="nav-cta">Logout</a>
                 {% else %}
