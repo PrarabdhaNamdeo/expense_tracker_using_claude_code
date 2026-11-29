@@ -1,0 +1,23 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "sqlite": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "@executeautomation/database-server",
+          "D:\\9_Agentic_Coding_with_Claude\\expense-tracker\\spendly.db"
+        ],
+        "cwd": ".",
+        "environment": {
+          "npm_config_build_from_source": "true"
+        },
+        "timeout": {
+          "startup": 60000
+        }
+      }
+    }
+  }
+}
