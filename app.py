@@ -1,16 +1,19 @@
+import math
 import os
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
 from flask import Flask, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import create_user, get_db, init_db, seed_db
 from database.queries import (
+    CATEGORIES,
     get_category_breakdown,
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
+    insert_expense,
 )
 
 app = Flask(__name__)
@@ -81,6 +84,92 @@ def parse_date_filter(args):
         date_from = date_to = None
 
     return date_from, date_to, raw_from, raw_to, errors
+
+
+MAX_EXPENSE_AMOUNT = 1_000_000_000
+
+
+def _parse_amount(raw):
+    """Return (amount, error) for a submitted amount string."""
+    if not raw:
+        return None, "Amount is required."
+    try:
+        amount = float(raw)
+    except ValueError:
+        return None, "Enter a valid amount."
+    if not math.isfinite(amount):
+        return None, "Enter a valid amount."
+    if amount <= 0:
+        return None, "Amount must be greater than zero."
+    if round(amount, 2) != amount:
+        return None, "Amount can have at most two decimal places."
+    if amount > MAX_EXPENSE_AMOUNT:
+        return None, "Enter a smaller amount."
+    # float matches the REAL column; Decimal would need an sqlite3 adapter.
+    return amount, None
+
+
+def _parse_expense_date(raw):
+    """Return (date, error) for a submitted date string."""
+    if not raw:
+        return None, "Date is required."
+    try:
+        parsed = datetime.strptime(raw, "%Y-%m-%d")
+    except ValueError:
+        return None, "Enter the date as YYYY-MM-DD."
+    if parsed.strftime("%Y-%m-%d") != raw:
+        return None, "Enter the date as YYYY-MM-DD."
+    return raw, None
+
+
+def validate_expense(form):
+    """Return (expense, form_values, error) for add-expense form data.
+
+    ``expense`` is ``None`` when validation fails. ``form_values`` always holds
+    the trimmed raw values so the form can be re-rendered with the user's
+    input intact.
+    """
+    form_values = {
+        "amount": (form.get("amount") or "").strip(),
+        "category": (form.get("category") or "").strip(),
+        "date": (form.get("date") or "").strip(),
+        "description": (form.get("description") or "").strip(),
+    }
+
+    amount, error = _parse_amount(form_values["amount"])
+    if error:
+        return None, form_values, error
+
+    if not form_values["category"]:
+        return None, form_values, "Category is required."
+    if form_values["category"] not in CATEGORIES:
+        return None, form_values, "Choose one of the available categories."
+
+    expense_date, error = _parse_expense_date(form_values["date"])
+    if error:
+        return None, form_values, error
+
+    if len(form_values["description"]) > 200:
+        return None, form_values, "Description must be at most 200 characters."
+
+    expense = {
+        "amount": amount,
+        "category": form_values["category"],
+        "date": expense_date,
+        "description": form_values["description"] or None,
+    }
+    return expense, form_values, None
+
+
+def _render_add_expense(form_values, error, today):
+    """Render the add-expense form with one shared set of template values."""
+    return render_template(
+        "add_expense.html",
+        categories=CATEGORIES,
+        form_values=form_values,
+        error=error,
+        today=today,
+    )
 
 
 # ------------------------------------------------------------------ #
@@ -242,9 +331,28 @@ def analytics():
     return render_template("analytics.html")
 
 
-@app.route("/expenses/add")
+@app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
-    return "Add expense — coming in Step 7"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    today = date.today().isoformat()
+    if request.method == "GET":
+        return _render_add_expense({}, None, today)
+
+    expense, form_values, error = validate_expense(request.form)
+    if error:
+        return _render_add_expense(form_values, error, today)
+
+    insert_expense(
+        session["user_id"],
+        expense["amount"],
+        expense["category"],
+        expense["date"],
+        expense["description"],
+    )
+    flash("Expense added successfully.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/edit")

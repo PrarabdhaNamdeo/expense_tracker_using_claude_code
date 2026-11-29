@@ -1327,3 +1327,26 @@ a { color: inherit; text-decoration: none; }
     .nav-links a:not(.nav-cta) { display: none; }
     .hero { padding: 3rem 1rem 2rem; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Add expense (Step 07)                                               */
+/* ------------------------------------------------------------------ */
+
+.add-expense-form .form-input {
+    background: var(--paper-card);
+}
+
+.profile-add-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.4rem 0.9rem;
+    background: var(--accent);
+    color: var(--paper);
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    font-weight: 500;
+    white-space: nowrap;
+    transition: opacity 0.2s;
+}
+
+.profile-add-link:hover { opacity: 0.9; }
