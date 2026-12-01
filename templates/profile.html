@@ -99,6 +99,7 @@
                                 <th scope="col">Description</th>
                                 <th scope="col">Category</th>
                                 <th scope="col" class="profile-amount-col">Amount</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -112,10 +113,11 @@
                                     </span>
                                 </td>
                                 <td class="profile-amount-col">₹ {{ "%.2f"|format(transaction.amount) }}</td>
+                                <td><a href="{{ url_for('edit_expense', id=transaction.id) }}">Edit</a></td>
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="4" class="profile-empty">
+                                <td colspan="5" class="profile-empty">
                                     {% if filter_active %}No expenses match this date range.{% else %}No expenses to show.{% endif %}
                                 </td>
                             </tr>
