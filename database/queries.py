@@ -1,8 +1,8 @@
 """Query helpers for the Spendly expense tracker.
 
 The read helpers use raw sqlite3 through ``database.db.get_db()``, parameterised
-SQL only, and close their connection before returning. ``insert_expense`` is
-the single write helper and follows the same rules.
+SQL only, and close their connection before returning. ``insert_expense`` and
+``update_expense`` are the write helpers and follow the same rules.
 """
 
 from datetime import datetime
@@ -109,7 +109,7 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
     conn = get_db()
     try:
         rows = conn.execute(
-            "SELECT date, description, category, amount FROM expenses "
+            "SELECT id, date, description, category, amount FROM expenses "
             "WHERE " + where_sql + " ORDER BY date DESC, id DESC LIMIT ?",
             params + [limit],
         ).fetchall()
@@ -118,6 +118,7 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
 
     return [
         {
+            "id": row["id"],
             "date": row["date"],
             "description": row["description"] or "",
             "category": row["category"],
@@ -147,14 +148,18 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
     grand_total = sum(totals.values())
 
     raw = {
-        category: (totals.get(category, 0.0) / grand_total * 100) if grand_total else 0.0
+        category: (
+            (totals.get(category, 0.0) / grand_total * 100) if grand_total else 0.0
+        )
         for category in CATEGORIES
     }
     percentages = {category: int(value) for category, value in raw.items()}
 
     remainder = 100 - sum(percentages.values())
     if remainder:
-        largest = max(CATEGORIES, key=lambda category: (totals.get(category, 0.0), raw[category]))
+        largest = max(
+            CATEGORIES, key=lambda category: (totals.get(category, 0.0), raw[category])
+        )
         percentages[largest] += remainder
 
     return [
@@ -178,5 +183,37 @@ def insert_expense(user_id, amount, category, date, description):
         )
         conn.commit()
         return cursor.lastrowid
+    finally:
+        conn.close()
+
+
+def get_expense_by_id(expense_id, user_id):
+    """Return one of a user's expenses as a dict, or None if it is not theirs."""
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT id, user_id, amount, category, date, description "
+            "FROM expenses WHERE id = ? AND user_id = ?",
+            (expense_id, user_id),
+        ).fetchone()
+    finally:
+        conn.close()
+    return dict(row) if row is not None else None
+
+
+def update_expense(expense_id, user_id, amount, category, date, description):
+    """Update an expense only when it belongs to the given user.
+
+    Returns the number of rows changed (0 for an id owned by someone else).
+    """
+    conn = get_db()
+    try:
+        cursor = conn.execute(
+            "UPDATE expenses SET amount = ?, category = ?, date = ?, description = ? "
+            "WHERE id = ? AND user_id = ?",
+            (amount, category, date, description, expense_id, user_id),
+        )
+        conn.commit()
+        return cursor.rowcount
     finally:
         conn.close()

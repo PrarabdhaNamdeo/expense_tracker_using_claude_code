@@ -3,17 +3,28 @@ import os
 import sqlite3
 from datetime import date, datetime
 
-from flask import Flask, flash, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import create_user, get_db, init_db, seed_db
 from database.queries import (
     CATEGORIES,
     get_category_breakdown,
+    get_expense_by_id,
     get_recent_transactions,
     get_summary_stats,
     get_user_by_id,
     insert_expense,
+    update_expense,
 )
 
 app = Flask(__name__)
@@ -172,10 +183,22 @@ def _render_add_expense(form_values, error, today):
     )
 
 
+def _render_edit_expense(expense, form_values, error):
+    """Render the edit-expense form with one shared set of template values."""
+    return render_template(
+        "edit_expense.html",
+        expense=expense,
+        categories=CATEGORIES,
+        form_values=form_values,
+        error=error,
+    )
+
+
 # ------------------------------------------------------------------ #
 # Step 05 — profile data helpers                                      #
 # Each marked block is owned by exactly one implementation subagent.  #
 # ------------------------------------------------------------------ #
+
 
 # ===== SUBAGENT 1: TRANSACTION HISTORY (only edit this block) =====
 def build_transactions(user_id, date_from=None, date_to=None):
@@ -205,6 +228,7 @@ def inject_nav_user():
 # ------------------------------------------------------------------ #
 # Routes                                                              #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/")
 def landing():
@@ -265,7 +289,9 @@ def login():
         ).fetchone()
 
     if user is None or not check_password_hash(user["password_hash"], password):
-        return render_template("login.html", error="Invalid email or password.", email=email)
+        return render_template(
+            "login.html", error="Invalid email or password.", email=email
+        )
 
     session.clear()
     session["user_id"] = user["id"]
@@ -287,6 +313,7 @@ def privacy():
 # ------------------------------------------------------------------ #
 # Placeholder routes — students will implement these                  #
 # ------------------------------------------------------------------ #
+
 
 @app.route("/logout")
 def logout():
@@ -355,9 +382,36 @@ def add_expense():
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    expense = get_expense_by_id(id, session["user_id"])
+    if expense is None:
+        abort(404)
+
+    if request.method == "GET":
+        form_values = {
+            key: expense[key] or ""
+            for key in ("amount", "category", "date", "description")
+        }
+        return _render_edit_expense(expense, form_values, None)
+
+    values, form_values, error = validate_expense(request.form)
+    if error:
+        return _render_edit_expense(expense, form_values, error)
+
+    update_expense(
+        id,
+        session["user_id"],
+        values["amount"],
+        values["category"],
+        values["date"],
+        values["description"],
+    )
+    flash("Expense updated successfully.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/delete")

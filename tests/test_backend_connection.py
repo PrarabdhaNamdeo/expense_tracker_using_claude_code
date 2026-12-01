@@ -2,6 +2,7 @@
 
 import sqlite3
 import sys
+from datetime import datetime
 
 import pytest
 
@@ -65,7 +66,7 @@ def test_recent_transactions_are_newest_first(app_client):
     assert len(transactions) == 8
     assert transactions[0]["date"] == "2023-11-08"
     assert transactions[-1]["date"] == "2023-11-01"
-    assert set(transactions[0]) == {"date", "description", "category", "amount"}
+    assert set(transactions[0]) == {"id", "date", "description", "category", "amount"}
 
 
 def test_recent_transactions_empty_for_new_user(app_client):
@@ -111,7 +112,7 @@ def test_profile_renders_live_seed_data(app_client):
     assert response.status_code == 200
     assert "Demo User" in body
     assert "demo@spendly.com" in body
-    assert "November 2026" in body
+    assert datetime.now().strftime("%B %Y") in body
     assert "269.50" in body
     assert "Bills" in body
     assert "₹" in body
